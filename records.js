@@ -16,3 +16,14 @@ export function validRecord(record) {
 export function summarize(records) {
   return { count: records.length, foods: new Set(records.map(record => record.food.trim())).size, calories: records.reduce((total, record) => total + (record.calories ?? 0), 0) };
 }
+
+export function calorieGroup(records) {
+  let total = 0;
+  let known = 0;
+  for (const record of records) {
+    if (record.calories == null) continue;
+    total += record.calories;
+    known++;
+  }
+  return { total, count: records.length, known, missing: records.length - known };
+}

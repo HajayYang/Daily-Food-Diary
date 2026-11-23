@@ -16,6 +16,7 @@ export function registerTranslations(translations) {
     if (['__proto__','constructor','prototype'].includes(source) || source.length>5000 || !Array.isArray(values) || values.length!==3 || values.some(value=>typeof value!=='string'||value.length>5000)) throw Error('Invalid catalog translations');
   }
   for (const [source,values] of Object.entries(translations)) Object.defineProperty(MESSAGES,source,{value:values,enumerable:true,writable:true,configurable:true});
+  if (language !== 'zh-CN') globalThis.document?.dispatchEvent(new Event('catalogtranslationschange'));
 }
 
 const index = () => ({ en: 0, ja: 1, ko: 2 })[language];
@@ -48,7 +49,8 @@ export function formatDateLabel(dateString, today) {
 }
 export function setupLanguage({ refresh, toast }) {
   const sources = new WeakMap();
-  let updating = false;
+  const attributes = ['placeholder', 'aria-label', 'title'];
+  const attributeSelector = attributes.map(name => `[${name}]`).join(',');
   function excluded(node) {
     const parent = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
     return parent?.closest('script,style,textarea,[translate="no"],#language-select option');
@@ -64,18 +66,41 @@ export function setupLanguage({ refresh, toast }) {
     entries.set(attr ?? 'text', { source, output });
     if (output !== current) { if (attr) node.setAttribute(attr, output); else node.nodeValue = output; }
   }
-  function apply() {
-    if (updating) return;
-    updating = true;
-    const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+  function translateAttributes(node) {
+    for (const attr of attributes) if (node.hasAttribute(attr)) transform(node, attr);
+  }
+  function translateSubtree(root) {
+    if (root.nodeType === Node.TEXT_NODE) return transform(root);
+    if (root.nodeType !== Node.ELEMENT_NODE || excluded(root)) return;
+    translateAttributes(root);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) transform(walker.currentNode);
-    for (const node of document.querySelectorAll('[placeholder],[aria-label],[title]')) for (const attr of ['placeholder','aria-label','title']) if (node.hasAttribute(attr)) transform(node, attr);
+    for (const node of root.querySelectorAll(attributeSelector)) translateAttributes(node);
+  }
+  function apply() {
+    translateSubtree(document.documentElement);
     document.documentElement.lang = language;
     document.querySelector('#language-select').value = language;
-    updating = false;
   }
-  const observer = new MutationObserver(apply);
-  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder','aria-label','title'] });
+  const observer = new MutationObserver(mutations => {
+    if (language === 'zh-CN') return;
+    const added = new Set();
+    for (const mutation of mutations) {
+      if (!mutation.target.isConnected) continue;
+      if (mutation.type === 'childList') {
+        for (const node of mutation.addedNodes) if (node.isConnected) added.add(node);
+      } else {
+        transform(mutation.target, mutation.attributeName);
+      }
+    }
+    for (const node of added) {
+      let parent = node.parentElement;
+      while (parent && !added.has(parent)) parent = parent.parentElement;
+      if (!parent) translateSubtree(node);
+    }
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: attributes });
+  document.addEventListener('catalogtranslationschange', apply);
   document.querySelector('#language-select').addEventListener('change', event => {
     setLanguage(event.target.value);
     try { localStore.setItem(key, language); } catch { toast(translateText('语言已切换，但浏览器无法保存偏好。')); }

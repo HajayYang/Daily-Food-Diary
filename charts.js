@@ -1,14 +1,7 @@
-import { MEALS, localDate } from './records.js';
+import { MEALS, localDate, calorieGroup } from './records.js';
 
+export { calorieGroup };
 export const MEAL_COLORS = ['#cd956b', '#77935e', '#a394ba', '#c6ac53'];
-export function calorieGroup(records) {
-  return {
-    total: records.reduce((sum, record) => sum + (record.calories ?? 0), 0),
-    count: records.length,
-    known: records.filter(record => record.calories !== null).length,
-    missing: records.filter(record => record.calories === null).length,
-  };
-}
 export function chartData(records, date) {
   const daily = records.filter(record => record.date === date);
   const meals = MEALS.map((meal, index) => ({ ...meal, color: MEAL_COLORS[index], ...calorieGroup(daily.filter(record => record.meal === meal.id)) }));
@@ -21,15 +14,14 @@ export function chartData(records, date) {
   const bins = ['0–199', '200–399', '400–599', '600–799', '≥800'].map((label, index) => ({ label, count: daily.filter(record => record.calories !== null && Math.min(4, Math.floor(record.calories / 200)) === index).length }));
   return { ...calorieGroup(daily), meals, days, bins };
 }
-function status(group) {
+export function calorieStatus(group) {
   if (!group.count) return '未记录';
   if (!group.known) return `${group.missing} 条未填热量`;
   return `${group.total} kcal${group.missing ? ` · ${group.missing} 条未填` : ''}`;
 }
-export function renderCharts({ records, date, readable, $, element, selectDate }) {
-  const data = chartData(records, date);
+export function renderCharts({ records, date, data = chartData(records, date), readable, $, element, selectDate }) {
   const note = $('#chart-status');
-  note.textContent = !readable ? '原有饮食数据无法读取，暂不能展示图表。' : !data.count ? '所选日期尚无饮食记录。添加记录后，图表会自动更新。' : `${data.total} kcal 已记录 · ${data.known} 条有热量${data.missing ? ` · ${data.missing} 条未填热量，图表合计不完整` : ''}`;
+  note.textContent = !readable ? '原有饮食数据无法读取，暂不能展示图表。' : !data.count ? '所选日期尚无饮食记录。添加记录后，图表会自动更新。' : !data.known ? calorieStatus(data) : `${data.total} kcal 已记录 · ${data.known} 条有热量${data.missing ? ` · ${data.missing} 条未填热量，图表合计不完整` : ''}`;
   $('#chart-range').textContent = `${data.days[0].date} 至 ${date}`;
   $('#chart-pie').replaceChildren();
   $('#chart-meals').replaceChildren();
@@ -46,7 +38,7 @@ export function renderCharts({ records, date, readable, $, element, selectDate }
     return node;
   };
   const donut = element('div', 'donut-wrap');
-  const svg = svgNode('svg', { viewBox: '0 0 200 200', role: 'img', 'aria-label': data.total ? `各餐热量占比：${data.meals.map(meal => `${meal.name} ${meal.total} kcal`).join('，')}` : '暂无正数热量，无法计算占比' });
+  const svg = svgNode('svg', { viewBox: '0 0 200 200', role: 'img', 'aria-label': data.total ? `各餐热量占比：${data.meals.map(meal => `${meal.name} ${calorieStatus(meal)}`).join('，')}` : '暂无正数热量，无法计算占比' });
   svg.append(svgNode('circle', { cx: 100, cy: 100, r: 74, fill: 'none', stroke: '#edf0e7', 'stroke-width': 24 }));
   let offset = 0;
   const circumference = 2 * Math.PI * 74;
@@ -55,12 +47,12 @@ export function renderCharts({ records, date, readable, $, element, selectDate }
     const circle = svgNode('circle', { cx: 100, cy: 100, r: 74, fill: 'none', stroke: meal.color, 'stroke-width': 24, 'stroke-dasharray': `${length} ${circumference}`, 'stroke-dashoffset': -offset, transform: 'rotate(-90 100 100)' });
     const title = svgNode('title', {}); title.textContent = `${meal.name}：${meal.total} kcal（${(meal.total / data.total * 100).toFixed(1)}%）`; circle.append(title); svg.append(circle); offset += length;
   }
-  const center = element('div', 'donut-center'); center.append(element('strong', '', data.total.toLocaleString('zh-CN')), element('small', '', data.total ? 'kcal · 已填合计' : '暂无正数热量'));
+  const center = element('div', 'donut-center'); center.append(element('strong', '', data.known ? data.total.toLocaleString() : '—'), element('small', '', data.known ? 'kcal · 已填合计' : calorieStatus(data)));
   donut.append(svg, center);
   const legend = element('ul', 'chart-legend');
   for (const meal of data.meals) {
     const row = element('li'); const swatch = element('span', 'chart-swatch'); swatch.style.background = meal.color;
-    const label = element('div'); label.append(element('strong', '', meal.name), element('small', '', status(meal)));
+    const label = element('div'); label.append(element('strong', '', meal.name), element('small', '', calorieStatus(meal)));
     const percent = element('span', 'chart-percent', data.total && meal.known ? `${(meal.total / data.total * 100).toFixed(1)}%` : '—');
     row.append(swatch, label, percent); legend.append(row);
   }
@@ -68,7 +60,7 @@ export function renderCharts({ records, date, readable, $, element, selectDate }
   const mealMax = Math.max(1, ...data.meals.map(meal => meal.total));
   for (const meal of data.meals) {
     const row = element('div', 'meal-chart-row');
-    const label = element('div', 'bar-label'); label.append(element('span', '', meal.name), element('small', '', status(meal)));
+    const label = element('div', 'bar-label'); label.append(element('span', '', meal.name), element('small', '', calorieStatus(meal)));
     const track = element('div', 'bar-track'); const bar = element('div', 'bar-fill'); bar.style.width = `${meal.total / mealMax * 100}%`; bar.style.background = meal.color;
     track.append(bar); row.append(label, track); $('#chart-meals').append(row);
   }
@@ -77,8 +69,8 @@ export function renderCharts({ records, date, readable, $, element, selectDate }
   for (const day of data.days) {
     const column = element('button', `week-column${day.date === date ? ' selected' : ''}`);
     column.dataset.date = day.date;
-    column.type = 'button'; column.setAttribute('aria-label', `${day.date}：${status(day)}，查看当天`);
-    column.title = `${day.date} · ${status(day)}`;
+    column.type = 'button'; column.setAttribute('aria-label', `${day.date}：${calorieStatus(day)}，查看当天`);
+    column.title = `${day.date} · ${calorieStatus(day)}`;
     const value = element('span', 'week-value', day.known ? String(day.total) : '—');
     const track = element('span', 'week-track');
     const stack = element('span', 'week-stack'); stack.style.height = `${day.total / weekMax * 100}%`;
@@ -93,7 +85,7 @@ export function renderCharts({ records, date, readable, $, element, selectDate }
     });
     $('#chart-week').append(column);
     const tableRow = element('tr');
-    for (const value of [day.date, ...day.meals.map(status), status(day)]) tableRow.append(element('td', '', value));
+    for (const value of [day.date, ...day.meals.map(calorieStatus), calorieStatus(day)]) tableRow.append(element('td', '', value));
     $('#chart-table-body').append(tableRow);
   }
   const histogramMax = Math.max(1, ...data.bins.map(bin => bin.count));

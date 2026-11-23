@@ -16,6 +16,11 @@ try {
  assert.ok(loaded.some(path=>path.endsWith('/data/cookbook.sqlite')));
  assert.ok(loaded.some(path=>path.endsWith('/vendor/sqljs/sql-wasm.wasm')));
  assert.equal(loaded.some(path=>/\/(?:recipes|regional-recipes)\.js$/.test(path)),false,'UI must not import the original JS recipe arrays');
+ loaded.length=0;
+ await page.reload();await settle(page);
+ assert.equal(await page.locator('#recipe-database-status').getAttribute('data-source'),'sqlite-cache');
+ assert.ok(loaded.some(path=>path.endsWith('/data/cookbook-manifest.json')));
+ assert.equal(loaded.some(path=>path.endsWith('/data/cookbook.sqlite')),false,'A verified current database needs no second download');
  await page.locator('[data-recipe-cuisine=all]').click();await settle(page);
  await page.locator('#recipe-search').fill('宫保');await page.locator('#recipe-search').fill('龙井');await settle(page);
  assert.equal(await page.locator('#recipe-current-title').textContent(),'龙井虾仁');
@@ -39,11 +44,15 @@ try {
  await bad.locator('#add-record').click();assert.equal(await bad.locator('#record-dialog').isVisible(),true);await bad.locator('#close-dialog').click();
  corrupt=false;await bad.locator('#recipe-database-retry').click();await settle(bad);
  assert.equal(await bad.locator('#recipe-results button').count(),12);
- // Even a persistent cache is rejected if its bytes no longer match the saved checksum.
- await bad.evaluate(async()=>{
+ const damageCache=()=>bad.evaluate(async()=>{
   const cache=await caches.open('daily-bites.cookbook.sqlite.v1');
   for(const request of await cache.keys())if(new URL(request.url).pathname.endsWith('cookbook.sqlite'))await cache.put(request,new Response('corrupt cached bytes'));
  });
+ // A valid network copy repairs corrupt cache bytes; offline corruption still fails closed.
+ await damageCache();
+ await bad.reload();await settle(bad);
+ assert.equal(await bad.locator('#recipe-database-status').getAttribute('data-source'),'sqlite-network');
+ await damageCache();
  await clean.route('**/data/cookbook-manifest.json',route=>route.abort('failed'));
  await bad.reload();await bad.waitForFunction(()=>document.querySelector('#recipe-database-status').dataset.state==='error');
  assert.equal(await bad.locator('#recipe-results button').count(),0);await clean.close();

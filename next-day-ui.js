@@ -35,12 +35,19 @@ export function setupNextDayAdvice({ $, element, getDate, getRecords, getFitness
     if(!recordsReadable()){$('#next-day-status').textContent='原有饮食记录无法读取，暂不生成次日建议。';return;}
     $('#next-day-status').textContent=!readable?'饮食建议偏好读取失败，暂用默认设置展示；原数据未覆盖。':data.reviewChanged?'这一天的记录已改变，请重新确认完整性与食物类别；目前不做摄入高低判断。':!data.dailyCount?'无当天记录：以下为通用配餐，不是基于实际摄入的个性化评估。':data.complete?'按你确认的完整记录分析；手填或照片估算仍可能有误差。':'先看配餐结构；确认全天饮食已记录后，才比较能量与营养比例。';
     for(const [key,label,unit] of [['calories','已记录热量','kcal'],['protein','蛋白质','g'],['carbs','碳水','g'],['fat','脂肪','g']]){
-      const metric=element('div');metric.append(element('small','',label),element('strong','',`${data.totals[key].total} ${unit}`),element('small','',data.totals[key].missing?`${data.totals[key].missing} 条未填写`:'仅为已填合计'));$('#next-day-metrics').append(metric);
+      const {total,missing}=data.totals[key];
+      const metric=element('div');
+      metric.append(element('small','',label),
+        element('strong','',missing<data.dailyCount?`${total} ${unit}`:'—'),
+        element('small','',missing?`${missing} 条未填写`:data.dailyCount?'仅为已填合计':'未记录'));
+      $('#next-day-metrics').append(metric);
     }
     for(const [key,{label,unit}] of Object.entries(NUTRIENTS)){
       if(['protein','carbs','fat'].includes(key))continue;
       const value=data.nutrientData[key],row=element('div');
-      const dd=element('dd');dd.append(document.createTextNode(`${value.total} ${unit} · `),element('span','',`${value.missing} 条未填写`));
+      const dd=element('dd');
+      dd.append(document.createTextNode(value.missing<data.dailyCount?`${value.total} ${unit} · `:'— · '),
+        element('span','',data.dailyCount?`${value.missing} 条未填写`:'未记录'));
       row.append(element('dt','',label),dd);$('#next-day-nutrient-totals').append(row);
     }
     const activityCount=data.nextWorkouts.length,minutes=data.nextWorkouts.reduce((sum,workout)=>sum+workout.minutes,0);

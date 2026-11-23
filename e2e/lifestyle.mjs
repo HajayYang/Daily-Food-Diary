@@ -29,4 +29,17 @@ for(const language of ['en','ja','ko','zh-CN']){
  if(language==='en'){const remaining=await page.evaluate(()=>{const a=[],w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);while(w.nextNode()){const n=w.currentNode;if(!n.parentElement.closest('script,style,textarea,[translate=no],#language-select')&&/[\u4e00-\u9fff]/.test(n.nodeValue))a.push(n.nodeValue.trim());}return [...new Set(a)];});assert.deepEqual(remaining,[]);}
 }
 await page.evaluate(()=>{const rows=JSON.parse(localStorage.getItem('daily-bites.records.v1'));for(const row of rows)row.calories=null;localStorage.setItem('daily-bites.records.v1',JSON.stringify(rows));});await page.reload();assert.match(await page.locator('#weekly-days').textContent(),/未填写热量/);assert.ok(!(await page.locator('#weekly-days').textContent()).includes('0 kcal'));
+assert.match(await page.locator('#calorie-count').textContent(), /— 未填写热量/);
+assert.match(await page.locator('.meal-total').first().textContent(), /条未填热量/);
+assert.equal(await page.locator('.donut-center strong').textContent(), '—');
+assert.match(await page.locator('#energy-status').textContent(), /未填写热量/);
+assert.equal(await page.locator('#next-day-metrics strong').first().textContent(), '—');
+
+// A measured zero contributes to the total, even when other entries are still unknown.
+await page.locator('.record-actions button').filter({hasText:'编辑'}).first().click();
+await page.locator('#record-form [name=calories]').fill('0');
+await page.locator('#record-form [type=submit]').click();
+assert.match(await page.locator('#calorie-count').textContent(), /0 kcal.*3 条未填热量/);
+assert.equal(await page.locator('.donut-center strong').textContent(), '0');
+assert.equal(await page.locator('#next-day-metrics strong').first().textContent(), '0 kcal');
 assert.deepEqual(errors,[]);console.log('PASS favorites/meals, safe menu filtering, shopping dedup/pantry, weekly completeness, barcode portion scaling, import preview/merge/invalid rejection, full export, persistence and four-language mobile flows');} finally {await browser.close();}

@@ -1,5 +1,6 @@
 import { localStore } from './app-storage.js';
 import { writeLocal } from './storage.js';
+import { calorieGroup } from './records.js';
 import { NUTRIENTS } from './nutrition.js';
 import { translateText } from './i18n.js';
 import { ACTIVITIES, bodyEstimate, workoutEnergy, dailyEnergy, dailyTemplate, trainingAdvice } from './training.js';
@@ -117,16 +118,17 @@ export function setupFitness({ $, element, toast, refresh, getDate, getRecords, 
     } else $('#body-estimate').append(element('p', 'muted', readable ? '填写身体资料后显示代谢参考；不会自动覆盖手填饮食目标。' : '健身数据读取失败，暂不能显示建议。'));
     $('#personal-advice').replaceChildren(...(readable ? trainingAdvice(profile, workouts).map(note => element('li', '', note)) : []));
     const training = workouts.some(workout => workout.type !== 'mobility');
-    const total = daily.reduce((sum, record) => sum + (record.calories ?? 0), 0);
-    const missing = daily.filter(record => record.calories === null).length;
+    const { total, known, missing } = calorieGroup(daily);
     $('#goal-label').textContent = { health: '健康维持', muscle: '增肌与力量', fatloss: '体重管理' }[profile.goal];
-    $('#energy-status').textContent = `${total} kcal 已记录${profile.target ? ` / ${profile.target} kcal 个人参考` : ' · 尚未设置个人能量参考'}`;
+    const loggedEnergy = known ? `${total} kcal 已记录` : daily.length ? '未填写热量' : '未记录';
+    const targetLabel = profile.target ? ` / ${profile.target} kcal 个人参考` : ' · 尚未设置个人能量参考';
+    $('#energy-status').replaceChildren(element('span', '', loggedEnergy), element('span', '', targetLabel));
     $('#energy-progress').value = profile.target ? Math.min(100, total / profile.target * 100) : 0;
-    $('#energy-progress').hidden = !profile.target;
+    $('#energy-progress').hidden = !profile.target || !known;
     $('#energy-detail').textContent = !daily.length ? '今天还没有饮食记录。' : `${missing ? `${missing} 条未填热量，总量不完整。` : '仅汇总已录入食物，不代表全天实际摄入。'}${profile.target && !missing ? ' 进度用于记录，不代表营养是否均衡。' : ''}`;
     const macros = macroSummary(daily);
     $('#macro-summary').replaceChildren(...Object.entries({ protein: '蛋白质', carbs: '碳水', fat: '脂肪' }).map(([key, name]) => {
-      const div = element('div'); div.append(element('small', '', name), element('strong', '', `${macros[key].total} g`), element('small', '', macros[key].missing ? `${macros[key].missing} 条未填写` : '已填写合计')); return div;
+      const div = element('div'); div.append(element('small', '', name), element('strong', '', macros[key].missing < daily.length ? `${macros[key].total} g` : '—'), element('small', '', macros[key].missing ? `${macros[key].missing} 条未填写` : daily.length ? '已填写合计' : '未记录')); return div;
     }));
     const protein = proteinRange(profile, training);
     $('#protein-reference').textContent = protein ? `规律训练者蛋白质参考：${protein[0]}–${protein[1]} g/天（体重 × 1.4–2.0）；分配到各餐，按需要调整。` : '可在目标设置中填写体重；有训练安排或增肌目标时显示运动人群蛋白质参考。';

@@ -51,6 +51,15 @@ async function loadCatalog() {
     const manifest=await response.json();
     if (!validManifest(manifest)) throw failure('invalid_catalog_manifest');
     const versioned=new URL(catalogUrl); versioned.searchParams.set('v',manifest.version);
+    if (cache) {
+      try {
+        const cached = await cache.match(versioned);
+        if (cached) {
+          const bytes = await checkedBytes(cached,manifest);
+          return {manifest,bytes,source:'sqlite-cache'};
+        }
+      } catch { /* Re-download if the cached copy is unreadable or fails its checksum. */ }
+    }
     const bytes=await checkedBytes(await fetchFile(versioned),manifest);
     return {manifest,bytes,source:'sqlite-network',cache,versioned};
   } catch(error) {

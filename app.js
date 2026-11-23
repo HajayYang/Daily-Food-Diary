@@ -17,9 +17,9 @@ import { setupPhotoDiary } from './photo-ui.js';
 import { setupLanguage, translateText, formatDateLabel } from './i18n.js';
 import { setupFoodDiscovery } from './food-discovery.js';
 import { setupAppearance } from './appearance.js';
-import { renderCharts } from './charts.js';
+import { chartData, calorieStatus, renderCharts } from './charts.js';
 import { setupFitness } from './fitness-ui.js';
-import { MEALS, localDate, validRecord, summarize } from './records.js';
+import { MEALS, localDate, validRecord } from './records.js';
 
 const STORAGE_KEY = 'daily-bites.records.v1';
 const $ = selector => document.querySelector(selector);
@@ -56,29 +56,33 @@ function element(tag, className, text) {
 }
 function render() {
   $('#date').value = selectedDate;
-  const date = new Date(`${selectedDate}T12:00:00`);
   const isToday = selectedDate === localDate();
   $('#date-heading').textContent = formatDateLabel(selectedDate, isToday);
   $('#day-description').textContent = isToday ? '今天吃了什么好吃的？' : '每一餐，都是生活的一个小片段。';
   const daily = records.filter(record => record.date === selectedDate);
-  const stats = summarize(daily);
-  for (const [id, value, unit] of [['record-count', stats.count, '条'], ['food-count', stats.foods, '种'], ['calorie-count', stats.calories, 'kcal']]) {
+  const energy = chartData(records, selectedDate);
+  const foods = new Set(daily.map(record => record.food.trim()));
+  const energyCaption = !energy.count ? '未记录' : !energy.known ? '未填写热量' : 'kcal';
+  for (const [id, value, unit] of [['record-count', daily.length, '条'], ['food-count', foods.size, '种'], ['calorie-count', energy.known ? energy.total : '—', energyCaption]]) {
     const target = $(`#${id}`);
     target.replaceChildren(document.createTextNode(`${value} `), element('small', '', unit));
+  }
+  if (energy.known && energy.missing) {
+    $('#calorie-count').append(document.createElement('br'), element('small', '', `${energy.missing} 条未填热量`));
   }
   fitness.render();
   nextDay.render();
   lifestyle.render();
   wellbeing?.render();
-  renderCharts({ records, date: selectedDate, readable: storageReadable, $, element, selectDate: date => { selectedDate = date; render(); } });
-  $('#meals').replaceChildren(...MEALS.map(meal => {
+  renderCharts({ data: energy, date: selectedDate, readable: storageReadable, $, element, selectDate: date => { selectedDate = date; render(); } });
+  $('#meals').replaceChildren(...MEALS.map((meal, index) => {
     const card = element('article', `meal-card ${meal.color}`);
     const head = element('div', 'meal-head');
     const symbol = element('span', 'meal-symbol', meal.emoji);
     const title = element('div', 'meal-title');
     title.append(element('h3', '', meal.name), element('span', '', meal.english));
     const entries = daily.filter(record => record.meal === meal.id);
-    head.append(symbol, title, element('span', 'meal-total', entries.length ? `${summarize(entries).calories} kcal` : meal.time));
+    head.append(symbol, title, element('span', 'meal-total', entries.length ? calorieStatus(energy.meals[index]) : meal.time));
     card.append(head);
     const body = element('div', 'meal-body');
     if (!entries.length) {
