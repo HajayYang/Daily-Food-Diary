@@ -56,7 +56,7 @@ async function loadCatalog() {
         const cached = await cache.match(versioned);
         if (cached) {
           const bytes = await checkedBytes(cached,manifest);
-          return {manifest,bytes,source:'sqlite-cache'};
+          return {manifest,bytes,source:'sqlite-cache',cache,versioned};
         }
       } catch { /* Re-download if the cached copy is unreadable or fails its checksum. */ }
     }
@@ -91,9 +91,13 @@ async function initialize() {
     if(meta.version!==loaded.manifest.version || meta.total!==loaded.manifest.recipes || meta.cuisines.length!==loaded.manifest.cuisines) throw failure('invalid_catalog');
     if (loaded.cache) {
       try {
-        await loaded.cache.put(loaded.versioned,new Response(loaded.bytes,{headers:{'Content-Type':'application/vnd.sqlite3'}}));
+        if (loaded.source === 'sqlite-network') {
+          await loaded.cache.put(loaded.versioned,new Response(loaded.bytes,{headers:{'Content-Type':'application/vnd.sqlite3'}}));
+        }
         await loaded.cache.put(manifestUrl,new Response(JSON.stringify(loaded.manifest),{headers:{'Content-Type':'application/json'}}));
-        for(const request of await loaded.cache.keys()) if(request.url!==manifestUrl.href && request.url!==loaded.versioned.href) await loaded.cache.delete(request);
+        if (loaded.source === 'sqlite-network') {
+          for(const request of await loaded.cache.keys()) if(request.url!==manifestUrl.href && request.url!==loaded.versioned.href) await loaded.cache.delete(request);
+        }
       } catch { /* Quota or private browsing must not block the verified in-memory database. */ }
     }
     return {repository,meta:{...meta,source:loaded.source,engine:runtime.name}};

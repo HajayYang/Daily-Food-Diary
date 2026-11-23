@@ -16,6 +16,12 @@ try {
  assert.ok(loaded.some(path=>path.endsWith('/data/cookbook.sqlite')));
  assert.ok(loaded.some(path=>path.endsWith('/vendor/sqljs/sql-wasm.wasm')));
  assert.equal(loaded.some(path=>/\/(?:recipes|regional-recipes)\.js$/.test(path)),false,'UI must not import the original JS recipe arrays');
+ // Simulate an interrupted cache save: valid SQLite bytes, but no offline manifest.
+ const manifestDeleted=await page.evaluate(async()=>{
+  const cache=await caches.open('daily-bites.cookbook.sqlite.v1');
+  return cache.delete(new URL('./data/cookbook-manifest.json',location.href));
+ });
+ assert.equal(manifestDeleted,true);
  loaded.length=0;
  await page.reload();await settle(page);
  assert.equal(await page.locator('#recipe-database-status').getAttribute('data-source'),'sqlite-cache');
@@ -25,7 +31,7 @@ try {
  await page.locator('#recipe-search').fill('宫保');await page.locator('#recipe-search').fill('龙井');await settle(page);
  assert.equal(await page.locator('#recipe-current-title').textContent(),'龙井虾仁');
  await page.waitForTimeout(300);assert.equal(await page.locator('#recipe-current-title').textContent(),'龙井虾仁');
- // Stop database requests only. A fresh worker must read and verify the persistent cache.
+ // A fresh worker can use the repaired manifest even with both catalog requests blocked.
  await context.route('**/data/cookbook-manifest.json',route=>route.abort('failed'));
  await context.route('**/data/cookbook.sqlite*',route=>route.abort('failed'));
  await page.reload();await settle(page);

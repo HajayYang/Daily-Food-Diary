@@ -38,7 +38,15 @@ export function setupLifestyle({$,element,toast,refresh,getRecords,getDate,getFi
   const report=weeklyReport(getRecords(),getFitness(),getPlanner(),getDate());$('#weekly-range').textContent=`${report.start} → ${report.end}`;
   $('#weekly-metrics').replaceChildren();for(const [label,value] of [['有记录天数',`${report.recordedDays} / 7`],['确认完整天数',`${report.completeDays} / 7`],['不同食物名称',report.foodNames],['完整日平均热量',report.averageEnergy===null?'暂无可用完整日':`${report.averageEnergy} kcal`]]){const card=element('div');card.append(element('small','',label),element('strong','',String(value)));$('#weekly-metrics').append(card);}
   $('#weekly-days').replaceChildren(...report.days.map(day=>{const row=element('div','weekly-day'),label=element('span','',day.date.slice(5)),bar=element('div','weekly-bar'),fill=element('span');fill.style.width=`${Math.max(0,day.calories)/Math.max(1,...report.days.map(item=>item.calories))*100}%`;bar.append(fill);row.append(label,bar,element('small','',day.count?(day.missing===day.count?'未填写热量':`${day.calories} kcal`):'未记录'),element('small','',!day.count?'无记录':day.complete&&!day.missing?'确认完整':'部分记录'));return row;}));
-  $('#weekly-nutrients').replaceChildren();for(const [key,label,unit] of [['protein','蛋白质','g'],['fiber','膳食纤维','g'],['sodium','钠','mg'],['saturatedFat','饱和脂肪','g']]){const row=element('div');row.append(element('dt','',label),element('dd','',`${report.nutrients[key].total} ${unit}`),element('small','',`${report.nutrients[key].missing} 条未填写`));$('#weekly-nutrients').append(row);}
+  $('#weekly-nutrients').replaceChildren();
+  for(const [key,label,unit] of [['protein','蛋白质','g'],['fiber','膳食纤维','g'],['sodium','钠','mg'],['saturatedFat','饱和脂肪','g']]){
+    const {total,missing}=report.nutrients[key];
+    const row=element('div');
+    row.append(element('dt','',label),
+      element('dd','',missing<report.count?`${total} ${unit}`:'—'),
+      element('small','',report.count?`${missing} 条未填写`:'未记录'));
+    $('#weekly-nutrients').append(row);
+  }
   $('#weekly-exercise').textContent=report.exercise?`本周已完成有氧 ${report.exercise.aerobic} 等效分钟，力量训练 ${report.exercise.strengthDays} 天。`:'运动资料无法读取，周报未包含运动统计。';
   $('#weekly-note').textContent=report.energyDays?`平均热量仅采用 ${report.energyDays} 个已确认且热量无缺失的完整日。食物名称数不是食材多样性评分。`:'暂无完整日，不计算每日平均摄入。漏记不计为零摄入；食物名称数不是食材多样性评分。';
  }
