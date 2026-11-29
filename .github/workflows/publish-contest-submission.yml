@@ -1,0 +1,49 @@
+name: Publish the Daily Bites contest submission
+on:
+  push:
+    branches: [release/contest-preliminary]
+    paths: [.github/workflows/publish-contest-submission.yml]
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.repository == 'HajayYang/Daily-Food-Diary'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_ID: '462445930'
+      RELEASE_TAG: contest-preliminary-download
+      ZIP_NAME: Daily-Bites-Preliminary-Windows-Expanded.zip
+      ZIP_SHA: 71ae5fd65c2ff08f889e1b8b628da6b604fff284fd20af6c9eca21eed398dd95
+      INSTALLER_SHA: 59da2d2f4312e1f2a7432dcff4bb9fd1a3699a2766b3c7121878fef2b2294dbe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve the Windows installer and verify the exact submission ZIP
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/contest"
+          gh run download 45210406422 --repo "$GITHUB_REPOSITORY" --name daily-bites-windows-x64 --dir "$RUNNER_TEMP/contest"
+          installer="$RUNNER_TEMP/contest/Daily-Bites-2.0.2-win-x64-setup.exe"
+          printf '%s  %s\n' "$INSTALLER_SHA" "$installer" | sha256sum --check
+          archive="$RUNNER_TEMP/contest/$ZIP_NAME"
+          cat contest-submission/zip-header.bin "$installer" contest-submission/zip-tail-*.bin > "$archive"
+          printf '%s  %s\n' "$ZIP_SHA" "$archive" | sha256sum --check
+          unzip -tq "$archive"
+      - name: Upload the verified ZIP and publish the initial-round release
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+          gh api "$endpoint" | jq -e --arg tag "$RELEASE_TAG" '.tag_name == $tag and .target_commitish == "22ba3c19874ec88f52640795b566dfc195c46e3a" and .draft' > /dev/null
+          archive="$RUNNER_TEMP/contest/$ZIP_NAME"
+          if ! gh api "$endpoint/assets" | jq -e --arg name "$ZIP_NAME" 'any(.[]; .name == $name)' > /dev/null; then
+            gh release upload "$RELEASE_TAG" "$archive" --repo "$GITHUB_REPOSITORY"
+          fi
+          size="$(stat -c %s "$archive")"
+          gh api "$endpoint/assets" | jq -e --arg name "$ZIP_NAME" --arg digest "sha256:$ZIP_SHA" --argjson size "$size" 'any(.[]; .name == $name and .state == "uploaded" and .size == $size and .digest == $digest)' > /dev/null
+          gh api --method PATCH "$endpoint" -F draft=false -f make_latest=false --jq '{html_url, draft, tag_name}'
