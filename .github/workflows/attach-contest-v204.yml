@@ -1,0 +1,44 @@
+name: Attach v2.0.4 contest submission
+on:
+  push:
+    branches: [release/contest-v2.0.4]
+    paths: [.github/workflows/attach-contest-v204.yml]
+permissions:
+  contents: read
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ZIP_NAME: Daily-Bites-Preliminary-v2.0.4.zip
+      ZIP_SHA: 2503d87dcfefca87e73906364bba6ade587926de03813174fba524a27cd7520e
+      INSTALLER_SHA: 4dfed41de74779444e86f8c23d119e0cce1367ec6e9cff3b1b1a44f8cdd45bd8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reassemble and verify the contest archive
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/contest"
+          gh run download 46363007273 --repo "$GITHUB_REPOSITORY" --name daily-bites-windows-x64 --dir "$RUNNER_TEMP/contest"
+          installer="$RUNNER_TEMP/contest/Daily-Bites-2.0.4-win-x64-setup.exe"
+          printf '%s  %s\n' "$INSTALLER_SHA" "$installer" | sha256sum --check
+          archive="$RUNNER_TEMP/contest/$ZIP_NAME"
+          cat contest-v204/header.bin "$installer" contest-v204/tail-*.bin > "$archive"
+          printf '%s  %s\n' "$ZIP_SHA" "$archive" | sha256sum --check
+          unzip -tq "$archive"
+      - name: Attach to v2.0.4 without replacing other assets
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/releases/tags/v2.0.4"
+          gh api "$endpoint" | jq -e '.id == 462970089 and .draft == false' > /dev/null
+          archive="$RUNNER_TEMP/contest/$ZIP_NAME"
+          if ! gh api "$endpoint" | jq -e --arg name "$ZIP_NAME" 'any(.assets[]; .name == $name)' > /dev/null; then
+            gh release upload v2.0.4 "$archive" --repo "$GITHUB_REPOSITORY"
+          fi
+          gh api "$endpoint" | jq -e --arg name "$ZIP_NAME" --arg digest "sha256:$ZIP_SHA" --argjson size "$(stat -c %s "$archive")" '.assets[] | select(.name == $name and .state == "uploaded" and .size == $size and .digest == $digest)'
