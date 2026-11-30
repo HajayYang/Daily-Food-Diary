@@ -49,6 +49,72 @@ function updateFixture(directory,{verifyError=false,corrupt=false}={}){
 test('updates require signature, fixed release identity and matching installer hash; modified downloads cannot execute',async t=>{
  const directory=await mkdtemp(join(tmpdir(),'daily-bites-update-'));t.after(()=>rm(directory,{recursive:true,force:true}));
  const {updater,payload,verified}=updateFixture(directory);await assert.rejects(updater.download());assert.equal((await updater.check()).available,true);assert.ok(verified());await updater.download();const path=await updater.verifiedPath();assert.deepEqual(await readFile(path),payload);await writeFile(path,'tampered');await assert.rejects(updater.verifiedPath(),/checksum/);
- const failed=updateFixture(directory,{verifyError:true}).updater;await assert.rejects(failed.check(),/signature/);await assert.rejects(failed.download());
+ const failed=updateFixture(directory,{verifyError:true}).updater;await assert.rejects(failed.check(),/签名/);await assert.rejects(failed.download());
  const bad=updateFixture(directory,{corrupt:true}).updater;await bad.check();await assert.rejects(bad.download(),/checksum/);assert.ok(!(await readdir(directory)).some(n=>n.endsWith('.partial')));
+});
+
+test('failed update checks clear old verified state, expose service failures, and allow retry',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'daily-bites-check-retry-'));t.after(()=>rm(directory,{recursive:true,force:true}));
+ const {updater}=updateFixture(directory);
+ const original=updater.fetcher;
+ await updater.check();await updater.download();
+ updater.fetcher=async()=>{throw Error('offline');};
+ await assert.rejects(updater.check(),/无法连接/);
+ assert.equal(updater.pending,null);assert.equal(updater.downloaded,null);assert.equal(updater.busy,false);
+ await assert.rejects(updater.download());await assert.rejects(updater.verifiedPath());
+ updater.fetcher=async()=>new Response('{}',{status:429});
+ await assert.rejects(updater.check(),/访问受限/);
+ updater.fetcher=async()=>new Response(JSON.stringify({tag_name:'contest',assets:[]}));
+ await assert.rejects(updater.check(),/无效数据/);
+ updater.fetcher=original;assert.equal((await updater.check()).available,true);
+});
+test('missing installer does not advertise an update; failed directory creation can be retried',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'daily-bites-download-retry-'));t.after(()=>rm(directory,{recursive:true,force:true}));
+ const {updater}=updateFixture(directory);
+ const original=updater.fetcher;
+ updater.fetcher=async url=>{
+   const response=await original(url);
+   if(url.includes('/releases/latest')){const release=await response.json();release.assets=release.assets.filter(a=>!a.name.endsWith('.exe'));return Response.json(release);}
+   return response;
+ };
+ await assert.rejects(updater.check(),/尚未就绪/);
+ assert.equal(updater.pending,null);
+ updater.fetcher=original;await updater.check();
+ const file=join(directory,'occupied');await writeFile(file,'file instead of directory');
+ updater.directory=file;await assert.rejects(updater.download());assert.equal(updater.busy,false);
+ updater.directory=directory;await updater.download();assert.ok(await updater.verifiedPath());
+});
+test('API limits fall back to the fixed repository release redirect with the same signature checks',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'daily-bites-update-fallback-'));t.after(()=>rm(directory,{recursive:true,force:true}));
+ const {updater,verified}=updateFixture(directory);
+ const original=updater.fetcher;
+ updater.fetcher=async url=>{
+   if(url.startsWith('https://api.github.com/'))return new Response('{}',{status:429});
+   if(url.endsWith('/releases/latest')){
+     const response=new Response('release page');
+     Object.defineProperty(response,'url',{value:`https://github.com/${REPOSITORY}/releases/tag/v2.1.0`});
+     return response;
+   }
+   return original(url);
+ };
+ assert.equal((await updater.check()).version,'2.1.0');assert.ok(verified());
+ updater.fetcher=async url=>{
+   if(url.startsWith('https://api.github.com/'))throw Error('offline');
+   const response=new Response('unrelated release');
+   Object.defineProperty(response,'url',{value:'https://github.com/other/project/releases/tag/v2.1.0'});
+   return response;
+ };
+ await assert.rejects(updater.check(),/无法连接/);
+ assert.equal(updater.pending,null);
+});
+test('Electron responses without a URL resolve the fixed release from bounded canonical metadata',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'daily-bites-electron-release-'));t.after(()=>rm(directory,{recursive:true,force:true}));
+ const {updater}=updateFixture(directory);
+ const original=updater.fetcher;
+ updater.fetcher=async url=>{
+   if(url.startsWith('https://api.github.com/'))throw Error('blocked API');
+   if(url.endsWith('/releases/latest'))return new Response(`<html><meta property="og:url" content="/${REPOSITORY}/releases/tag/v2.1.0"></html>`);
+   return original(url);
+ };
+ assert.equal((await updater.check()).available,true);
 });

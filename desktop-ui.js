@@ -37,11 +37,38 @@ export function setupDesktop({preview}) {
  panel.append(el('p','提醒时间在下方设置。程序运行或留在托盘时可提醒；完全退出后不会提醒。'));
  button(panel,'测试系统通知','desktop-notify',()=>api.notify());
  panel.append(el('h3','检查更新'),el('p','更新会验证 GitHub Actions 的 Sigstore 签名及 SHA-256。安装前自动备份，是否安装由你决定。'),el('p','Windows 发行者取决于受信任的代码签名证书；未配置时可能显示“未知发布者”。',{class:'muted'}));
- const updateStatus=el('p',null,{role:'status',id:'desktop-update-status',translate:'no'}),notes=el('pre',null,{id:'desktop-release-notes',translate:'no'});panel.append(updateStatus);
+ const updateStatus=el('p',null,{role:'status',id:'desktop-update-status'}),notes=el('pre',null,{id:'desktop-release-notes',translate:'no'});panel.append(updateStatus);
  let updateAvailable=false,downloaded=false;
- button(panel,'检查更新','desktop-update-check',async()=>{updateAvailable=false;downloaded=false;const r=await api.checkUpdate();updateAvailable=r.available;updateStatus.textContent=r.available?`${t('更新签名验证通过')} · ${r.version}`:t('已是最新版本');notes.textContent=r.notes??'';});
- const download=button(panel,'下载已验证的安装包','desktop-update-download',async()=>{await api.downloadUpdate();downloaded=true;updateStatus.textContent=t('安装包已下载并通过校验');});download.hidden=true;
- const install=button(panel,'打开安装包','desktop-update-install',()=>api.installUpdate());install.hidden=true;panel.append(notes);
+ const updateLink=el('a','打开官方下载页',{href:'https://github.com/HajayYang/Daily-Food-Diary/releases/latest',target:'_blank',rel:'noopener noreferrer',class:'habit-link'});
+ panel.append(updateLink);
+ function updateFailure(error){
+   const known={
+     'Installer checksum mismatch':'安装包校验失败，请重新下载。',
+     'Download failed':'下载失败，请检查网络后重试。',
+     'Invalid signed desktop manifest':'更新校验清单格式不正确，请从官方发布页核对版本。',
+     'Download exceeds size limit':'更新文件超过大小限制，请从官方发布页核对版本。'
+   };
+   updateStatus.textContent=t(known[error.message]??error.message);
+ }
+ button(panel,'检查更新','desktop-update-check',async()=>{
+   updateAvailable=false;downloaded=false;download.hidden=true;install.hidden=true;
+   notes.textContent='';updateStatus.textContent=t('正在检查更新，请稍候…');
+   try{
+     const r=await api.checkUpdate();updateAvailable=r.available;
+     updateStatus.textContent=r.available?`${t('更新签名验证通过')} · ${r.version}`:`${t('已是最新版本')} · ${r.version}`;
+     notes.textContent=r.notes??'';
+   }catch(error){updateFailure(error);throw error;}
+ });
+ const download=button(panel,'下载已验证的安装包','desktop-update-download',async()=>{
+   downloaded=false;install.hidden=true;updateStatus.textContent=t('正在下载安装包，请保持网络连接…');
+   try{await api.downloadUpdate();downloaded=true;updateStatus.textContent=t('安装包已下载并通过校验');}
+   catch(error){updateFailure(error);throw error;}
+ });download.hidden=true;
+ const install=button(panel,'打开安装包','desktop-update-install',async()=>{
+   updateStatus.textContent=t('正在备份并打开安装包…');
+   try{await api.installUpdate();updateStatus.textContent=t('已请求打开安装程序，请按系统提示完成安装。');}
+   catch(error){downloaded=false;updateFailure(error);throw error;}
+ });install.hidden=true;panel.append(notes);
  $('main').insertBefore(panel,$('#app-tools'));
  function refresh(s){current=s;paths.textContent=`v${s.version}\nSQLite: ${s.dataPath}\nBackup: ${s.backupDirectory}`;interval.value=s.settings.backupHours;retention.value=s.settings.retention;tray.checked=s.settings.closeToTray;startup.checked=s.settings.autoStart;startup.disabled=!s.autoStartSupported;backups.replaceChildren();
  if(!s.backups.length)backups.append(el('li','还没有备份'));for(const item of s.backups){const li=el('li');li.append(el('span',`${new Date(item.createdAt).toLocaleString()} · ${item.kind}`,{translate:'no'}));button(li,'预览恢复',`restore-${item.id}`,async()=>importPreview(await api.restore(item.id)));backups.append(li);}if(s.lastError)status.textContent=s.lastError;

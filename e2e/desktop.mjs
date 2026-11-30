@@ -50,5 +50,18 @@ try{
  await page.waitForSelector('#import-preview:not([hidden])');
  assert.match(await page.locator('#import-counts').textContent(),/新增饮食 0 条/);
  await page.locator('#close-backup').click();
+ await page.keyboard.press('Control+,');
+ await app.evaluate(({session})=>{
+   session.defaultSession.webRequest.onBeforeRequest({urls:['https://api.github.com/repos/HajayYang/Daily-Food-Diary/releases/latest','https://github.com/HajayYang/Daily-Food-Diary/releases/*']},(_details,callback)=>setTimeout(()=>callback({cancel:true}),300));
+ });
+ await page.locator('#desktop-update-check').click();
+ assert.match(await page.locator('#desktop-update-status').textContent(),/正在检查更新/);
+ await page.waitForFunction(()=>document.querySelector('#desktop-update-status').textContent.includes('无法连接'));
+ assert.match(await page.locator('#desktop-update-status').textContent(),/检查网络/);
+ assert.equal(await page.locator('#desktop-update-check').isEnabled(),true);
+ assert.equal(await page.locator('#desktop-update-download').isHidden(),true);
+ assert.equal(await page.locator('#desktop-update-install').isHidden(),true);
+ assert.equal(await page.getByRole('link',{name:'打开官方下载页'}).getAttribute('href'),'https://github.com/HajayYang/Daily-Food-Diary/releases/latest');
+ await app.evaluate(({session})=>session.defaultSession.webRequest.onBeforeRequest(null));
  assert.deepEqual(errors,[]);console.log('Desktop passed: isolated renderer, SQLite restart persistence, offline cookbook, shortcuts, verified backup and restore preview, English UI.');
 }finally{if(app)await app.close();await rm(directory,{recursive:true,force:true});}
