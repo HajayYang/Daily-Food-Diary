@@ -20,6 +20,8 @@ export function setupDesktop({preview}) {
  async function task(action){if(busy)return;busy=true;status.textContent=t('处理中…');for(const b of panel.querySelectorAll('button'))b.disabled=true;try{await action();if(status.textContent===t('处理中…'))status.textContent=t('操作完成');}catch(error){status.textContent=error.message;}finally{busy=false;for(const b of panel.querySelectorAll('button'))b.disabled=false;download.hidden=!updateAvailable;install.hidden=!downloaded;}}
  function button(parent,label,id,action){const b=el('button',label,{id,type:'button',class:'text-button'});b.onclick=()=>task(action);parent.append(b);return b;}
  function importPreview(snapshot){if(!snapshot)return;$('#backup-open').click();preview(snapshot);}
+ panel.append(el('p','内置近 30 天虚构演示数据，可预览后合并导入。日期以导入当天为截止日。',{class:'muted'}));
+ button(controls,'导入近 30 天演示数据','desktop-demo',async()=>importPreview(await api.demoData()));
  button(controls,'立即备份','desktop-backup',async()=>refresh(await api.backup()));
  button(controls,'导入网页版 JSON / SQLite 备份','desktop-import',async()=>importPreview(await api.importFile()));
  button(controls,'选择备份文件夹','desktop-backup-folder',async()=>refresh(await api.chooseBackupFolder()));
@@ -44,6 +46,10 @@ export function setupDesktop({preview}) {
  function refresh(s){current=s;paths.textContent=`v${s.version}\nSQLite: ${s.dataPath}\nBackup: ${s.backupDirectory}`;interval.value=s.settings.backupHours;retention.value=s.settings.retention;tray.checked=s.settings.closeToTray;startup.checked=s.settings.autoStart;startup.disabled=!s.autoStartSupported;backups.replaceChildren();
  if(!s.backups.length)backups.append(el('li','还没有备份'));for(const item of s.backups){const li=el('li');li.append(el('span',`${new Date(item.createdAt).toLocaleString()} · ${item.kind}`,{translate:'no'}));button(li,'预览恢复',`restore-${item.id}`,async()=>importPreview(await api.restore(item.id)));backups.append(li);}if(s.lastError)status.textContent=s.lastError;
  }
+ const demo=el('div',null,{class:'wellness-card desktop-demo'});
+ demo.append(el('strong','近 30 天演示数据'),el('p','全部为虚构样例。先预览，确认后合并到本机记录。',{class:'muted'}));
+ button(demo,'预览演示数据','desktop-demo-preview',async()=>importPreview(await api.demoData()));
+ $('.intro').append(demo);
  task(async()=>refresh(await api.status()));route('overview');
  document.addEventListener('click',event=>{const a=event.target.closest('a[href^="#"]');if(!a)return;const target=$(a.getAttribute('href'));if(!target)return;const found=pages.find(([, ,selector])=>[...document.querySelectorAll(selector)].some(n=>n===target||n.contains(target)));if(found)route(found[0]);});
  document.addEventListener('keydown',event=>{if(!(event.ctrlKey||event.metaKey)||event.altKey)return;const key=event.key.toLowerCase();if(key==='n'){event.preventDefault();route('overview');$('#add-record').click();}else if(key==='f'){event.preventDefault();route('recipes');$('#recipe-search')?.focus();}else if(key===','){event.preventDefault();route('settings');}else if(key==='b'&&event.shiftKey){event.preventDefault();task(async()=>refresh(await api.backup()));}else if(/^[1-5]$/.test(key)){event.preventDefault();route(pages[Number(key)-1][0]);}});

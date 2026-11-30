@@ -39,4 +39,9 @@ export const DESKTOP_MESSAGES = {
 '本机 SQLite 数据库':['Local SQLite database','端末の SQLite データベース','로컬 SQLite 데이터베이스'],
 '本机应用 IndexedDB':['Local app IndexedDB','端末の IndexedDB','로컬 앱 IndexedDB'],
 '安装包内置资源':['Bundled app resources','同梱リソース','앱에 포함된 자료'],
+"内置近 30 天虚构演示数据，可预览后合并导入。日期以导入当天为截止日。":["Preview and merge 30 days of fictional demo data ending today.", "今日まで30日分の架空データをプレビューして結合できます。", "오늘까지 30일간의 가상 데이터를 미리 보고 병합할 수 있습니다."],
+"导入近 30 天演示数据":["Import 30 days of demo data", "30日分のデモを読み込む", "30일 데모 데이터 가져오기"],
+"近 30 天演示数据":["30-day demo data", "30日分のデモデータ", "30일 데모 데이터"],
+"全部为虚构样例。先预览，确认后合并到本机记录。":["Fictional examples. Preview and confirm before merging with local records.", "架空のサンプルです。プレビューで確認してから端末の記録に結合します。", "가상 샘플입니다. 미리 보고 확인한 후 로컬 기록에 병합합니다."],
+"预览演示数据":["Preview demo data", "デモデータをプレビュー", "데모 데이터 미리 보기"],
 };

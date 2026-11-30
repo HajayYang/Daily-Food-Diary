@@ -29,5 +29,26 @@ try{
  // Renderer-controlled arbitrary filesystem paths and SQL are not exposed.
  await assert.rejects(page.evaluate(()=>window.dailyBitesDesktop.storage.get('../../secrets')));
  await page.screenshot({path:process.env.DESKTOP_SCREENSHOT||join(tmpdir(),'daily-bites-desktop.png'),fullPage:true});
+ await page.locator('#language-select').selectOption('zh-CN');
+ const beforeDemo=await page.evaluate(()=>window.dailyBitesDesktop.storage.get('daily-bites.records.v1'));
+ await page.locator('#desktop-demo').click();
+ await page.waitForSelector('#import-preview:not([hidden])');
+ assert.equal(await page.evaluate(()=>window.dailyBitesDesktop.storage.get('daily-bites.records.v1')),beforeDemo);
+ await page.locator('#close-backup').click();
+ assert.equal(await page.evaluate(()=>window.dailyBitesDesktop.storage.get('daily-bites.records.v1')),beforeDemo);
+ await page.locator('#desktop-demo').click();
+ await Promise.all([page.waitForEvent('load'),page.locator('#import-apply').click()]);
+ let sampleRecords=await page.evaluate(()=>JSON.parse(window.dailyBitesDesktop.storage.get('daily-bites.records.v1')));
+ assert.equal(sampleRecords.length,121);
+ assert.equal(new Set(sampleRecords.filter(i=>i.source==='demo').map(i=>i.date)).size,30);
+ assert.equal(sampleRecords.find(i=>i.id===JSON.parse(beforeDemo)[0].id).food,'桌面测试午餐');
+ await app.close();app=null;
+ page=await launch();
+ sampleRecords=await page.evaluate(()=>JSON.parse(window.dailyBitesDesktop.storage.get('daily-bites.records.v1')));
+ assert.equal(sampleRecords.length,121);
+ await page.locator('#desktop-demo-preview').click();
+ await page.waitForSelector('#import-preview:not([hidden])');
+ assert.match(await page.locator('#import-counts').textContent(),/新增饮食 0 条/);
+ await page.locator('#close-backup').click();
  assert.deepEqual(errors,[]);console.log('Desktop passed: isolated renderer, SQLite restart persistence, offline cookbook, shortcuts, verified backup and restore preview, English UI.');
 }finally{if(app)await app.close();await rm(directory,{recursive:true,force:true});}

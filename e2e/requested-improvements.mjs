@@ -5,6 +5,11 @@ try{
 const p=await browser.newPage({serviceWorkers:'block'});await p.goto(process.env.APP_URL??'http://127.0.0.1:3000');
 await p.locator('#appearance-button').click();
 await p.locator('[name=theme][value=black]').check();
+// Root styles must override the base :root background in every theme.
+const dark = await p.evaluate(()=>({background:getComputedStyle(document.documentElement).backgroundColor,color:getComputedStyle(document.documentElement).color,title:getComputedStyle(document.querySelector('h1')).color}));
+assert.equal(dark.background,'rgb(20, 24, 31)');
+assert.equal(dark.color,'rgb(231, 237, 245)');
+assert.equal(dark.title,'rgb(231, 237, 245)');
 await p.locator('.glass-example').click();
 await p.locator('#glass-opacity').fill('75');
 assert.equal(await p.locator('#glass-opacity-value').textContent(),'75%');
