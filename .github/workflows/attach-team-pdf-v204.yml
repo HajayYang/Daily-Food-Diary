@@ -1,0 +1,32 @@
+name: Attach standalone team responsibilities PDF
+on:
+  push:
+    branches: [release/contest-v2.0.4]
+    paths: [.github/workflows/attach-team-pdf-v204.yml]
+permissions:
+  contents: read
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PDF_NAME: Daily-Bites-Team-Responsibilities-Yang-Hangjie.pdf
+      PDF_SHA: d05bc09fe0c2d25fec4809841ab959d29497ad882115289aefb43355330eea28
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and attach the standalone PDF
+        run: |
+          set -euo pipefail
+          pdf="contest-v204/$PDF_NAME"
+          printf '%s  %s\n' "$PDF_SHA" "$pdf" | sha256sum --check
+          endpoint="repos/$GITHUB_REPOSITORY/releases/tags/v2.0.4"
+          gh api "$endpoint" | jq -e '.id == 462970089 and .draft == false' > /dev/null
+          if ! gh api "$endpoint" | jq -e --arg name "$PDF_NAME" 'any(.assets[]; .name == $name)' > /dev/null; then
+            gh release upload v2.0.4 "$pdf" --repo "$GITHUB_REPOSITORY"
+          fi
+          gh api "$endpoint" | jq -e --arg name "$PDF_NAME" --arg digest "sha256:$PDF_SHA" --argjson size "$(stat -c %s "$pdf")" '.assets[] | select(.name == $name and .state == "uploaded" and .size == $size and .digest == $digest)'
