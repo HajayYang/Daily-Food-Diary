@@ -107,4 +107,4 @@ jobs:
           cosign verify-blob --bundle desktop-assets/DESKTOP-SHA256SUMS.sigstore.json --certificate-identity "https://github.com/${REPO}/.github/workflows/desktop-release.yml@refs/tags/${RELEASE_TAG}" --certificate-oidc-issuer https://token.actions.githubusercontent.com desktop-assets/DESKTOP-SHA256SUMS.txt
           (cd desktop-assets && sha256sum --check DESKTOP-SHA256SUMS.txt)
       - name: Attach installer and signature to release
-        run: gh release upload "$RELEASE_TAG" desktop-assets/* --repo "$REPO" --clobber
+        run: gh release upload "$RELEASE_TAG" desktop-assets/* demo_data.json --repo "$REPO" --clobber

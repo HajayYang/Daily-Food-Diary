@@ -89,3 +89,22 @@ button{transition:transform .18s,box-shadow .18s}
 .workout-row[draggable=true]{cursor:grab}
 
 .food-calculator{flex-wrap:wrap}.food-calculator #apply-food{width:auto;max-width:100%}
+
+/* Color controls are independent from the four base themes. */
+#button-hue{display:block;width:100%;height:20px;padding:0;border:0;border-radius:12px;cursor:pointer;appearance:none;-webkit-appearance:none;background:linear-gradient(to right,#c43c3c,#d4b33b,#4a9a50,#3a99aa,#456db7,#934eb8,#c43c3c)}
+#button-hue::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:21px;height:21px;border:3px solid var(--surface);border-radius:50%;background:hsl(var(--button-hue) 65% 43%);box-shadow:0 0 0 2px var(--ink)}
+#button-hue::-moz-range-thumb{width:17px;height:17px;border:3px solid var(--surface);border-radius:50%;background:hsl(var(--button-hue) 65% 43%);box-shadow:0 0 0 2px var(--ink)}
+.background-mode-options{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+.background-mode-options label{display:flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--soft);font-size:11px;cursor:pointer}
+.background-mode-options label:has(input:checked){border-color:var(--primary);box-shadow:0 0 0 2px var(--highlight)}
+.background-mode-options input{width:15px;height:15px;margin:0}
+.solid-color-label{display:flex;align-items:center;gap:12px;margin-bottom:17px;font-size:11px}
+#solid-color{width:74px;height:34px;padding:2px;border-radius:7px;cursor:pointer}
+#solid-color:disabled{opacity:.5;cursor:default}
+[data-custom-button-color="true"][data-button-style="normal"] .appearance-button,[data-custom-button-color="true"][data-button-style="normal"] .icon-button,[data-custom-button-color="true"][data-button-style="normal"] .add-meal{background:color-mix(in srgb,var(--primary) 15%,var(--surface));border-color:color-mix(in srgb,var(--primary) 40%,var(--line));color:var(--ink)}
+[data-custom-button-color="true"][data-button-style="normal"] .text-button{color:var(--primary)}
+[data-background-mode="solid"] .section-heading h2,[data-background-mode="solid"] .section-heading p,[data-background-mode="solid"] .topbar .brand,[data-background-mode="solid"] .topbar .brand-en{color:var(--page-ink)}
+[data-background-mode="solid"] .intro h1,[data-background-mode="solid"] .intro h1 span,[data-background-mode="solid"] .intro .subtitle,[data-background-mode="solid"] .intro .eyebrow,[data-background-mode="solid"] .intro-art .art-label,[data-background-mode="solid"] #date-heading,[data-background-mode="solid"] .section-tag,[data-background-mode="solid"] .topbar .local-badge{color:var(--page-ink)}
+#text-hue{display:block;width:100%;height:20px;padding:0;border:0;border-radius:12px;cursor:pointer;appearance:none;-webkit-appearance:none;background:linear-gradient(to right,#c43c3c,#d4b33b,#4a9a50,#3a99aa,#456db7,#934eb8,#c43c3c)}
+#text-hue::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:21px;height:21px;border:3px solid var(--surface);border-radius:50%;background:hsl(var(--text-hue) 65% 43%);box-shadow:0 0 0 2px var(--ink)}
+#text-hue::-moz-range-thumb{width:17px;height:17px;border:3px solid var(--surface);border-radius:50%;background:hsl(var(--text-hue) 65% 43%);box-shadow:0 0 0 2px var(--ink)}

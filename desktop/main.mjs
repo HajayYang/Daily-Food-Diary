@@ -8,7 +8,6 @@ import { PUBLIC_ASSETS } from '../offline-assets.js';
 import { createFoodSearchHandler } from '../food-search.js';
 import { parseBackup, MAX_BACKUP_BYTES } from '../backup.js';
 import { defaultWellbeing, validWellbeing, dueReminders } from '../wellbeing.js';
-import { createDemoSnapshot } from './demo-data.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const testMode=process.argv.includes('--desktop-test');
 if(testMode){const dir=process.argv.find(a=>a.startsWith('--test-data='))?.slice(12);if(!dir)throw Error('Test data directory required');app.setPath('userData',dir);}
@@ -44,7 +43,6 @@ async function desktopAction(action,value){
     }
     case 'backup':return runExclusive(async()=>{await makeBackup();return status();});
     case 'backup-folder':return runExclusive(async()=>{const r=await dialog.showOpenDialog(window,{properties:['openDirectory','createDirectory']});if(!r.canceled){await store.backup(r.filePaths[0],'folder-check');store.setMeta('backupDirectory',r.filePaths[0]);await store.prune(store.settings().retention);}return status();});
-    case 'demo':return createDemoSnapshot();
     case 'import':return runExclusive(async()=>{
       const r=await dialog.showOpenDialog(window,{properties:['openFile'],filters:[{name:'Daily Bites backup',extensions:['json','sqlite']}]});if(r.canceled)return null;
       const path=r.filePaths[0];let snapshot;

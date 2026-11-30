@@ -7238,3 +7238,20 @@ export const MESSAGES = {
 };
 
 Object.assign(MESSAGES,{"返回首页": ["Home", "ホーム", "홈"], "玻璃透明度": ["Glass transparency", "ガラスの透明度", "유리 투명도"], "导出购物清单": ["Export shopping list", "買い物リストを出力", "장보기 목록 내보내기"], "上移": ["Move up", "上へ", "위로"], "下移": ["Move down", "下へ", "아래로"], "请填写收藏名称。": ["Enter a favorite name.", "お気に入りの名前を入力してください。", "즐겨찾기 이름을 입력하세요."], "该餐次已收藏相同食物。": ["These foods are already saved for this meal.", "この食事には同じ食品を登録済みです。", "이 끼니에 같은 음식이 이미 저장되어 있습니다."], "未来日期只能安排计划，不能记录已吃餐食。": ["Future dates are for plans; food entries must be dated today or earlier.", "未来の日付には予定を登録できます。食事記録は今日以前の日付を選んでください。", "미래 날짜에는 계획을 저장하세요. 식사 기록은 오늘 이전 날짜를 선택하세요."], "未来日期只能安排计划。": ["Use future dates for plans.", "未来の日付は予定用です。", "미래 날짜는 계획용입니다."]});
+
+Object.assign(MESSAGES, {
+  '按钮颜色': ['Button color', 'ボタンの色', '버튼 색상'],
+  '字体颜色': ['Text color', '文字の色', '글자 색상'],
+  '跟随主题': ['Follow theme', 'テーマに合わせる', '테마에 맞춤'],
+  '拖动调整按钮颜色': ['Drag to change button color', 'ドラッグしてボタンの色を変更', '드래그하여 버튼 색상 변경'],
+  '拖动调整字体颜色': ['Drag to change text color', 'ドラッグして文字の色を変更', '드래그하여 글자 색상 변경'],
+  '背景样式': ['Background style', '背景スタイル', '배경 스타일'],
+  '主题背景': ['Theme background', 'テーマの背景', '테마 배경'],
+  '纯色背景': ['Solid color', '単色の背景', '단색 배경'],
+  '图片背景': ['Photo background', '画像の背景', '이미지 배경'],
+  '选择纯色': ['Choose color', '単色を選ぶ', '단색 선택'],
+  '当前背景预览': ['Current background preview', '現在の背景プレビュー', '현재 배경 미리 보기'],
+  '请先选择背景图片。': ['Choose a background image first.', '先に背景画像を選んでください。', '먼저 배경 이미지를 선택하세요.'],
+  '背景图片已保存在本机，可切换到图片背景。': ['Background image saved on this device. Switch to photo background to use it.', '背景画像はこの端末に保存済みです。画像の背景に切り替えて使用できます。', '배경 이미지가 이 기기에 저장되었습니다. 이미지 배경으로 전환하여 사용하세요.'],
+  '未设置图片，可以使用主题或纯色背景。': ['No image selected. Use a theme or solid background.', '画像がありません。テーマまたは単色背景を使用できます。', '이미지가 없습니다. 테마 또는 단색 배경을 사용하세요.']
+});

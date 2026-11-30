@@ -4,8 +4,9 @@ import { createDemoSnapshot } from '../desktop/demo-data.mjs';
 import { validSnapshot, planImport } from '../backup.js';
 import { localDate } from '../records.js';
 import { shiftDate } from '../wellbeing.js';
+import { readFileSync } from 'node:fs';
 
-test('bundled demo spans 30 local dates across month/leap boundaries without future meal records', () => {
+test('downloadable demo snapshot spans 30 local dates across month/leap boundaries without future meal records', () => {
   for (const now of [new Date(2026, 10, 30), new Date(2028, 2, 1), new Date(2027, 0, 4)]) {
     const data = createDemoSnapshot(now);
     assert.equal(validSnapshot(data), true);
@@ -22,4 +23,11 @@ test('bundled demo spans 30 local dates across month/leap boundaries without fut
     assert.equal(twice.counts.records, 0);
     assert.equal(twice.snapshot.records.find(record => record.id === 'personal').food, '我的午餐');
   }
+});
+test('published demo_data.json is a valid backup with 30 days and no personal records',()=>{
+ const data=JSON.parse(readFileSync(new URL('../demo_data.json',import.meta.url),'utf8'));
+ assert.equal(validSnapshot(data),true);
+ assert.equal(data.records.length,120);
+ assert.equal(new Set(data.records.map(record=>record.date)).size,30);
+ assert.ok(data.records.every(record=>record.source==='demo' && record.note.includes('虚构')));
 });
