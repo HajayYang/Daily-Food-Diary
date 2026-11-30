@@ -1,0 +1,44 @@
+name: Attach v2.0.3 contest submission
+on:
+  push:
+    branches: [release/contest-v2.0.3]
+    paths: [.github/workflows/attach-contest-v203.yml]
+permissions:
+  contents: read
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ZIP_NAME: Daily-Bites-Preliminary-v2.0.3.zip
+      ZIP_SHA: f6581283625efcc642279f1fde5ab4bd79c8e0db0aa5f0115c1d125a9aa2f38b
+      INSTALLER_SHA: 9dfb79cd5d95034074e31370070bfdae4d062dbd00dd6e36ee1e6978fd648900
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reassemble and verify the exact approved contest archive
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/contest"
+          gh run download 46359981657 --repo "$GITHUB_REPOSITORY" --name daily-bites-windows-x64 --dir "$RUNNER_TEMP/contest"
+          installer="$RUNNER_TEMP/contest/Daily-Bites-2.0.3-win-x64-setup.exe"
+          printf '%s  %s\n' "$INSTALLER_SHA" "$installer" | sha256sum --check
+          archive="$RUNNER_TEMP/contest/$ZIP_NAME"
+          cat contest-v203/header.bin "$installer" contest-v203/tail-*.bin > "$archive"
+          printf '%s  %s\n' "$ZIP_SHA" "$archive" | sha256sum --check
+          unzip -tq "$archive"
+      - name: Attach to v2.0.3 without replacing other assets
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/releases/tags/v2.0.3"
+          gh api "$endpoint" | jq -e '.id == 462952227 and .draft == false' > /dev/null
+          archive="$RUNNER_TEMP/contest/$ZIP_NAME"
+          if ! gh api "$endpoint" | jq -e --arg name "$ZIP_NAME" 'any(.assets[]; .name == $name)' > /dev/null; then
+            gh release upload v2.0.3 "$archive" --repo "$GITHUB_REPOSITORY"
+          fi
+          gh api "$endpoint" | jq -e --arg name "$ZIP_NAME" --arg digest "sha256:$ZIP_SHA" --argjson size "$(stat -c %s "$archive")" '.assets[] | select(.name == $name and .state == "uploaded" and .size == $size and .digest == $digest)'
