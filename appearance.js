@@ -1,7 +1,7 @@
 import { localStore } from './app-storage.js';
-export const DEFAULT_APPEARANCE = Object.freeze({ theme: 'green', buttonStyle: 'normal', opacity: 25 });
+export const DEFAULT_APPEARANCE = Object.freeze({ theme: 'green', buttonStyle: 'normal', opacity: 25, glassOpacity: 55 });
 export function validAppearance(value) {
-  return Boolean(value && ['white', 'black', 'green', 'blue'].includes(value.theme) && ['normal', 'glass'].includes(value.buttonStyle) && Number.isInteger(value.opacity) && value.opacity >= 0 && value.opacity <= 100);
+  return Boolean(value && ['white', 'black', 'green', 'blue'].includes(value.theme) && ['normal', 'glass'].includes(value.buttonStyle) && Number.isInteger(value.opacity) && value.opacity >= 0 && value.opacity <= 100 && (value.glassOpacity === undefined || Number.isInteger(value.glassOpacity) && value.glassOpacity >= 0 && value.glassOpacity <= 100));
 }
 export function imageDimensions(width, height, maximum = 2400) {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0 || width * height > 80000000) throw new Error('图片尺寸无效或过大，请选择小于 8000 万像素的图片。');
@@ -52,7 +52,7 @@ export function setupAppearance({ $, toast }) {
   let settingsReadable = true;
   try {
     const saved = JSON.parse(localStore.getItem(key) ?? 'null');
-    if (saved !== null) { if (!validAppearance(saved)) throw new Error('Invalid settings'); settings = saved; }
+    if (saved !== null) { if (!validAppearance(saved)) throw new Error('Invalid settings'); settings = { ...DEFAULT_APPEARANCE, ...saved }; }
   } catch { settingsReadable = false; }
   function apply() {
     $('#appearance-status').textContent = settingsReadable ? '即时预览并自动保存，仅对当前浏览器生效。' : '外观设置读取失败，已临时使用默认样式。可恢复默认外观，不影响其他数据。';
@@ -61,6 +61,10 @@ export function setupAppearance({ $, toast }) {
     document.documentElement.style.setProperty('--background-opacity', String(1 - settings.opacity / 100));
     document.querySelector('meta[name="theme-color"]').content = { white: '#f5f6f8', black: '#14181f', green: '#f6f7f2', blue: '#eff5fc' }[settings.theme];
     for (const input of document.querySelectorAll('#appearance-dialog input[type=radio]')) input.checked = settings[input.name] === input.value;
+    document.documentElement.style.setProperty('--glass-fill', (100-settings.glassOpacity)+'%');
+    $('#glass-opacity').value = settings.glassOpacity;
+    $('#glass-opacity-value').value = settings.glassOpacity+'%';
+    $('#glass-opacity').disabled = settings.buttonStyle !== 'glass';
     $('#background-opacity').value = settings.opacity;
     $('#opacity-value').value = `${settings.opacity}%`;
     $('#background-opacity').disabled = !backgroundUrl;
@@ -84,6 +88,7 @@ export function setupAppearance({ $, toast }) {
   $('#appearance-button').addEventListener('click', () => $('#appearance-dialog').showModal());
   $('#close-appearance').addEventListener('click', () => $('#appearance-dialog').close());
   for (const input of document.querySelectorAll('#appearance-dialog input[type=radio]')) input.addEventListener('change', () => change({ ...settings, [input.name]: input.value }));
+  $('#glass-opacity').addEventListener('input', event => change({...settings,glassOpacity:Number(event.target.value)}));
   $('#background-opacity').addEventListener('input', event => change({ ...settings, opacity: Number(event.target.value) }));
   $('#background-upload').addEventListener('change', async event => {
     const file = event.target.files[0];

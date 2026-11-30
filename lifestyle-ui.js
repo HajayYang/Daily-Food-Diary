@@ -2,23 +2,43 @@ import { localStore } from './app-storage.js';
 import { ALLERGENS, LIFESTYLE_KEY, defaultLifestyle, validLifestyle, foodTemplate, instantiateFavorite, addShopping } from './lifestyle.js';
 import { ingredient } from './menu-plan.js';
 import { weeklyReport } from './reports.js';
-import { MEALS } from './records.js';
+import { MEALS, localDate } from './records.js';
 import { writeLocal } from './storage.js';
 import { translateText } from './i18n.js';
+export function mergeShopping(items,raw){
+ const name=raw.trim().normalize('NFKC');
+ const parse=value=>value.match(/^(.+?)\s*(\d+(?:\.\d+)?)\s*(个|克|千克|斤|公斤|g|kg|ml|毫升|升|袋|盒|瓶|份)$/i);
+ const incoming=parse(name);
+ const index=incoming?items.findIndex(i=>!i.checked&&i.date===null&&parse(i.name)&&parse(i.name)[1].trim()===incoming[1].trim()&&parse(i.name)[3].toLowerCase()===incoming[3].toLowerCase()):-1;
+ if(index<0)return [...items,{id:crypto.randomUUID(),name,date:null,checked:false}];
+ return items.map((item,i)=>i!==index?item:{...item,name:incoming[1].trim()+Number((Number(parse(item.name)[2])+Number(incoming[2])).toFixed(3))+incoming[3]});
+}
 export function setupLifestyle({$,element,toast,refresh,getRecords,getDate,getFitness,getPlanner,saveRecords,recordsReadable}){
  let state=defaultLifestyle(),readable=true;
  try{const saved=JSON.parse(localStore.getItem(LIFESTYLE_KEY)??'null');if(saved!==null){if(!validLifestyle(saved))throw Error();state=saved;}}catch{readable=false;}
  function save(next){if(!readable){toast('生活工具数据无法读取，原数据已保留。');return false;}if(!validLifestyle(next)){toast('请检查内容长度或项目数量。');return false;}try{writeLocal(LIFESTYLE_KEY,JSON.stringify(next));state=next;refresh();return true;}catch{toast('保存失败，请检查浏览器存储空间。');return false;}}
- function favorite(records,name){if(!records.length){toast('请先记录食物再收藏。');return;}if(state.favorites.length>=100){toast('收藏最多保存 100 项，请先整理。');return;}if(save({...state,favorites:[...state.favorites,{id:crypto.randomUUID(),name:name.slice(0,120),items:records.map(foodTemplate)}]}))toast('已加入收藏，可在常吃食物与餐单中复用。');}
- $('#save-meal-favorite').addEventListener('click',()=>{const meal=$('#favorite-meal').value;favorite(getRecords().filter(record=>record.date===getDate()&&record.meal===meal),$('#favorite-save-name').value.trim()||`${translateText(MEALS.find(item=>item.id===meal).name)} · ${getDate()}`);});
+ function favorite(records,name){
+ if(!name.trim()){toast('请填写收藏名称。');return;}
+ const signature=items=>JSON.stringify(items.map(i=>[i.meal,i.food.trim().normalize('NFKC').toLowerCase()]).sort());
+ if(state.favorites.some(item=>signature(item.items)===signature(records))){toast('该餐次已收藏相同食物。');return;}
+ if(!records.length){toast('请先记录食物再收藏。');return;}if(state.favorites.length>=100){toast('收藏最多保存 100 项，请先整理。');return;}if(save({...state,favorites:[...state.favorites,{id:crypto.randomUUID(),name:name.slice(0,120),items:records.map(foodTemplate)}]}))toast('已加入收藏，可在常吃食物与餐单中复用。');}
+ $('#save-meal-favorite').addEventListener('click',()=>{const meal=$('#favorite-meal').value;favorite(getRecords().filter(record=>record.date===getDate()&&record.meal===meal),$('#favorite-save-name').value.trim());});
  let selectedFavorite;
- $('#favorite-form').addEventListener('submit',event=>{event.preventDefault();const item=state.favorites.find(item=>item.id===selectedFavorite);if(!item)return;try{const ratios=[...document.querySelectorAll('#favorite-portions input')].map(input=>Number(input.value));const records=instantiateFavorite(item,$('#favorite-date').value,$('#favorite-target-meal').value,()=>crypto.randomUUID(),ratios);if(saveRecords(records)){$('#favorite-dialog').close();toast('收藏已添加为新的饮食记录。');}}catch(error){toast(error.message);}});
+ $('#favorite-form').addEventListener('submit',event=>{event.preventDefault();const item=state.favorites.find(item=>item.id===selectedFavorite);if(!item)return;if($('#favorite-date').value>localDate()){toast('未来日期只能安排计划。');return;}try{const ratios=[...document.querySelectorAll('#favorite-portions input')].map(input=>Number(input.value));const records=instantiateFavorite(item,$('#favorite-date').value,$('#favorite-target-meal').value,()=>crypto.randomUUID(),ratios);if(saveRecords(records)){$('#favorite-dialog').close();toast('收藏已添加为新的饮食记录。');}}catch(error){toast(error.message);}});
  $('#close-favorite').addEventListener('click',()=>$('#favorite-dialog').close());
  $('#dietary-settings').addEventListener('click',()=>{for(const input of document.querySelectorAll('[data-allergen]'))input.checked=state.restrictions.allergens.includes(input.value);$('#excluded-foods').value=state.restrictions.exclude.join(', ');$('#restrictions-dialog').showModal();});
  $('#close-restrictions').addEventListener('click',()=>$('#restrictions-dialog').close());
  $('#restrictions-form').addEventListener('submit',event=>{event.preventDefault();const restrictions={allergens:[...document.querySelectorAll('[data-allergen]:checked')].map(input=>input.value),exclude:[...new Set($('#excluded-foods').value.split(/[,，、\n]/).map(value=>value.trim()).filter(Boolean))]};if(save({...state,restrictions}))$('#restrictions-dialog').close();});
  for(const [key,label] of Object.entries(ALLERGENS)){const wrapper=element('label','restriction-option'),input=element('input');input.type='checkbox';input.value=key;input.dataset.allergen=key;wrapper.append(input,element('span','',label));$('#allergen-options').append(wrapper);}
- $('#shopping-form').addEventListener('submit',event=>{event.preventDefault();const input=$('#shopping-name');if(save({...state,shopping:[...state.shopping,{id:crypto.randomUUID(),name:input.value.trim(),date:null,checked:false}]}))input.value='';});
+ $('#shopping-form').addEventListener('submit',event=>{event.preventDefault();const input=$('#shopping-name');if(save({...state,shopping:mergeShopping(state.shopping,input.value)}))input.value='';});
+ const exportShopping=element('button','text-button','导出购物清单');
+ exportShopping.type='button';
+ exportShopping.addEventListener('click',()=>{
+  const content=state.shopping.map(i=>(i.checked?'[已购] ':'[待购] ')+i.name+(i.date?' · '+i.date:'')).join('\n');
+  const url=URL.createObjectURL(new Blob(['\ufeff'+content],{type:'text/plain;charset=utf-8'}));
+  const link=element('a');link.href=url;link.download='购物清单-'+localDate()+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ });
+ $('#clear-shopping-done').after(exportShopping);
  $('#clear-shopping-done').addEventListener('click',()=>{save({...state,shopping:state.shopping.filter(item=>!item.checked)});});
  function render(){
   $('#lifestyle-status').textContent=readable?'收藏、禁忌和购物清单默认只保存在本浏览器。':'生活工具数据无法读取，原数据已保留。';

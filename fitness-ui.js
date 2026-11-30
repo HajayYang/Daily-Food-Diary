@@ -10,6 +10,7 @@ export function setupFitness({ $, element, toast, refresh, getDate, getRecords, 
   const key = 'daily-bites.fitness.v1';
   let state = { profile: { goal: 'health', weight: null, target: null }, workouts: [] };
   let readable = true;
+  let draggedWorkout;
   try {
     const saved = JSON.parse(localStore.getItem(key) ?? 'null');
     if (saved !== null) { if (!validFitness(saved)) throw new Error('Invalid fitness data'); state = saved; }
@@ -138,6 +139,17 @@ export function setupFitness({ $, element, toast, refresh, getDate, getRecords, 
     else if (!workouts.length) $('#workouts').append(element('p', 'workout-empty', '今天还没有运动安排，也可以留给身体休息。'));
     for (const workout of workouts) {
       const row = element('div', 'workout-row');
+      row.draggable=true;row.dataset.workoutId=workout.id;
+      row.addEventListener('dragstart',event=>{draggedWorkout=workout.id;event.dataTransfer.setData('text/plain',workout.id);});
+      row.addEventListener('dragover',event=>event.preventDefault());
+      row.addEventListener('drop',event=>{
+       event.preventDefault();if(!draggedWorkout||draggedWorkout===workout.id)return;
+       const source=state.workouts.find(i=>i.id===draggedWorkout);if(!source||source.date!==workout.date)return;
+       const ordered=state.workouts.filter(i=>i.id!==source.id);
+       ordered.splice(ordered.findIndex(i=>i.id===workout.id),0,source);
+       if(save({...state,workouts:ordered}))refresh();draggedWorkout=null;
+      });
+      row.addEventListener('dragend',()=>{draggedWorkout=null;});
       const label = element('label', 'workout-check');
       const check = element('input'); check.type = 'checkbox'; check.checked = workout.done; check.setAttribute('aria-label', `完成${TYPES[workout.type]}`);
       check.addEventListener('change', () => {
@@ -152,6 +164,16 @@ export function setupFitness({ $, element, toast, refresh, getDate, getRecords, 
       const energy = workoutEnergy(workout, profile);
       const energyLabel = element('p', 'exercise-energy', energy ? `约 ${energy.gross} kcal 总消耗 / ${energy.net} kcal 额外消耗 · ${energy.met} MET · ${energy.weight} kg${energy.currentWeight ? '（使用当前体重）' : '（本次保存体重）'}` : '消耗未知：请补充本次或个人体重');
       const activityLabel = element('p', 'muted', ACTIVITIES[workout.exercise ?? workout.type].name);
+      for(const [label,offset] of [['上移',-1],['下移',1]]){
+       const move=element('button','text-button',label);move.type='button';
+       const index=workouts.findIndex(i=>i.id===workout.id);
+       move.disabled=!workouts[index+offset];
+       move.addEventListener('click',()=>{
+        const ordered=[...state.workouts],a=ordered.findIndex(i=>i.id===workout.id),b=ordered.findIndex(i=>i.id===workouts[index+offset].id);
+        [ordered[a],ordered[b]]=[ordered[b],ordered[a]];
+        if(save({...state,workouts:ordered}))refresh();
+       });actions.append(move);
+      }
       actions.append(edit, remove); const info = element('div', 'workout-info'); info.append(label, detail, activityLabel, energyLabel);
       if (workout.details) { const details = element('p', 'workout-details', workout.details); details.translate = false; info.append(details); } row.append(info, actions); $('#workouts').append(row);
     }

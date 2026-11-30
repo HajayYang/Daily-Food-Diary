@@ -43,6 +43,10 @@ function toast(message) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 5000);
 }
+function allowedDates(entries) {
+  if(entries.some(item=>item.date>localDate())) { toast('未来日期只能安排计划，不能记录已吃餐食。'); return false; }
+  return true;
+}
 function persist(next) {
   if (!storageReadable) { toast('无法读取原有记录，为保护数据，暂不能修改。请检查浏览器存储设置。'); return false; }
   try { writeLocal(STORAGE_KEY, JSON.stringify(next)); records = next; return true; }
@@ -56,6 +60,7 @@ function element(tag, className, text) {
 }
 function render() {
   $('#date').value = selectedDate;
+  for(const id of ['add-record','photo-open','barcode-open']) $('#'+id).disabled=selectedDate>localDate();
   const isToday = selectedDate === localDate();
   $('#date-heading').textContent = formatDateLabel(selectedDate, isToday);
   $('#day-description').textContent = isToday ? '今天吃了什么好吃的？' : '每一餐，都是生活的一个小片段。';
@@ -119,7 +124,9 @@ function render() {
 let pendingSource=null;
 function openForm(meal = 'breakfast', record) {
   pendingSource=record?.source?{source:record.source,...(record.barcode?{barcode:record.barcode}:{})}:null;
+  if (!record && selectedDate>localDate()) { toast('未来日期只能安排计划，不能记录已吃餐食。'); return; }
   const form = $('#record-form');
+  form.elements.date.max = localDate();
   form.reset();
   for (const [key, value] of Object.entries(record ?? { id: '', date: selectedDate, meal })) {
     if (form.elements.namedItem(key)) form.elements.namedItem(key).value = value ?? '';
@@ -134,12 +141,17 @@ $('#record-form').addEventListener('submit', event => {
   record.nutritionSource = data.get('nutritionSource').trim();
   for (const key of Object.keys(NUTRIENTS)) record[key] = data.get(key) === '' ? null : Number(data.get(key));
   if (!validRecord(record)) { toast('请检查日期、食物名称和热量是否填写正确。'); return; }
+  if(!allowedDates([record]))return;
   const previous = records.find(item => item.id === record.id);
   if (previous?.source) record.source = previous.source;
   if (previous?.barcode) record.barcode=previous.barcode;
   if (pendingSource&&!previous){record.source=pendingSource.source;if(pendingSource.barcode)record.barcode=pendingSource.barcode;}
   const next = records.some(item => item.id === record.id) ? records.map(item => item.id === record.id ? record : item) : [...records, record];
   if (persist(next)) { selectedDate = record.date; $('#record-dialog').close(); render(); toast('已保存，记得好好吃饭'); }
+});
+$('#home-button').addEventListener('click',()=>{
+ document.querySelector('.desktop-sidebar [data-page="overview"]')?.click();
+ window.scrollTo({top:0,behavior:'smooth'});
 });
 $('#add-record').addEventListener('click', () => openForm());
 $('#close-dialog').addEventListener('click', () => $('#record-dialog').close());
@@ -157,7 +169,7 @@ $('#export').addEventListener('click', () => {
 });
 setupLanguage({ refresh: render, toast });
 setupPhotoDiary({ $, element, getDate: () => selectedDate, saveRecords: entries => {
-  if (!entries.length || !entries.every(validRecord)) return false;
+  if (!entries.length || !entries.every(validRecord) || !allowedDates(entries)) return false;
   if (!persist([...records, ...entries])) return false;
   selectedDate = entries[0].date; render(); toast('已保存拍照识别的食物记录'); return true;
 } });
@@ -166,14 +178,14 @@ const recipeTools=setupRecipeTools({$,element,toast,getDate:()=>selectedDate,add
 const cookbook=setupCookbook({ $, element, tools:recipeTools });
 setupAppearance({ $, toast });
 $('#appearance-done').addEventListener('click', () => $('#appearance-dialog').close());
-const lifestyle=setupLifestyle({$,element,toast,refresh:render,recordsReadable:()=>storageReadable,getRecords:()=>records,getDate:()=>selectedDate,getFitness:()=>fitness.exportData(),getPlanner:()=>nextDay.exportData(),saveRecords:entries=>{if(!entries.length||!entries.every(validRecord)||!persist([...records,...entries]))return false;selectedDate=entries[0].date;render();return true;}});
+const lifestyle=setupLifestyle({$,element,toast,refresh:render,recordsReadable:()=>storageReadable,getRecords:()=>records,getDate:()=>selectedDate,getFitness:()=>fitness.exportData(),getPlanner:()=>nextDay.exportData(),saveRecords:entries=>{if(!entries.length||!entries.every(validRecord)||!allowedDates(entries)||!persist([...records,...entries]))return false;selectedDate=entries[0].date;render();return true;}});
 setupBarcode({$,element,getDate:()=>selectedDate,openForm,getRestrictions:()=>lifestyle.getRestrictions()});
 const backupTools=setupBackup({$,element,toast});
 const fitness = setupFitness({ $, element, toast, refresh: render, getDate: () => selectedDate, getRecords: () => records, getRestrictions:()=>lifestyle.getRestrictions() });
 const nextDay = setupNextDayAdvice({ $, element, getDate: () => selectedDate, getRecords: () => records, getFitness: () => fitness.exportData(), recordsReadable: () => storageReadable, getRestrictions:()=>lifestyle.getRestrictions(),generateShopping:advice=>lifestyle.generateShopping(advice),refresh:render });
 wellbeing=setupWellbeing({$,element,toast,refresh:render,getDate:()=>selectedDate,getRecords:()=>records,getFitness:()=>fitness.exportData(),getPlanner:()=>nextDay.exportData(),getRestrictions:()=>lifestyle.getRestrictions(),getRecipes:()=>cookbook.allRecipes(),openRecipe:recipe=>cookbook.openRecipe(recipe),
   commitRecords(entries,changes){
-    if(!storageReadable||!entries.length||!entries.every(validRecord))return false;
+    if(!storageReadable||!entries.length||!entries.every(validRecord)||!allowedDates(entries))return false;
     const next=[...records,...entries];if(next.length>20000||new Set(next.map(i=>i.id)).size!==next.length)return false;
     try{transactionalWrite({...changes,[STORAGE_KEY]:JSON.stringify(next)});records=next;selectedDate=entries[0].date;return true;}catch(error){toast(error.message);return false;}
   }

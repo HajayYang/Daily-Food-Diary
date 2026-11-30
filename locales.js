@@ -7236,3 +7236,5 @@ export const MESSAGES = {
     "가정식과 중국 8대 요리 · 총 {n}가지"
   ]
 };
+
+Object.assign(MESSAGES,{"返回首页": ["Home", "ホーム", "홈"], "玻璃透明度": ["Glass transparency", "ガラスの透明度", "유리 투명도"], "导出购物清单": ["Export shopping list", "買い物リストを出力", "장보기 목록 내보내기"], "上移": ["Move up", "上へ", "위로"], "下移": ["Move down", "下へ", "아래로"], "请填写收藏名称。": ["Enter a favorite name.", "お気に入りの名前を入力してください。", "즐겨찾기 이름을 입력하세요."], "该餐次已收藏相同食物。": ["These foods are already saved for this meal.", "この食事には同じ食品を登録済みです。", "이 끼니에 같은 음식이 이미 저장되어 있습니다."], "未来日期只能安排计划，不能记录已吃餐食。": ["Future dates are for plans; food entries must be dated today or earlier.", "未来の日付には予定を登録できます。食事記録は今日以前の日付を選んでください。", "미래 날짜에는 계획을 저장하세요. 식사 기록은 오늘 이전 날짜를 선택하세요."], "未来日期只能安排计划。": ["Use future dates for plans.", "未来の日付は予定用です。", "미래 날짜는 계획용입니다."]});

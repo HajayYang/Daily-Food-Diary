@@ -69,7 +69,7 @@ export function setupOnlineFood({ $, element, renderLocal }) {
     }
   }
   function switchMode(next) {
-    cancel(); mode = next; result = undefined; page = 1;
+    cancel(); $('#food-search').value = ''; mode = next; result = undefined; page = 1;
     for (const button of document.querySelectorAll('[data-food-mode]')) button.setAttribute('aria-pressed', String(button.dataset.foodMode === mode));
     $('.food-discovery .food-filters').hidden = mode === 'online';
     $('#food-online-notice').hidden = mode !== 'online';
